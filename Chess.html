@@ -1,0 +1,143 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chess Game with Timer</title>
+<style>
+  body { display: flex; justify-content: center; align-items: center; flex-direction: column; background: #222; color: white; font-family: Arial; height: 100vh; margin: 0; }
+  #board { display: grid; grid-template-columns: repeat(8, 60px); grid-template-rows: repeat(8, 60px); border: 4px solid #333; margin-top: 10px; }
+  .square { width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; font-size: 36px; cursor: pointer; }
+  .white { background: #eee; color: black; }
+  .black { background: #666; color: white; }
+  .selected { outline: 3px solid yellow; }
+  #status { font-size: 20px; margin-top: 10px; text-align: center; }
+  #controls { margin-top: 10px; }
+  #history { margin-top: 10px; max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 14px; }
+  button { padding: 6px 12px; margin: 0 5px; border-radius: 6px; cursor: pointer; border: none; }
+  button:hover { background: #555; }
+  select { padding: 5px; border-radius: 6px; margin-left: 5px; }
+</style>
+</head>
+<body>
+  <div id="timerSelector">
+    <label for="timeSelect">Choose timer (minutes, 0 for no timer): </label>
+    <select id="timeSelect">
+      <option value="0">No Timer</option>
+      <option value="5">5</option>
+      <option value="10">10</option>
+      <option value="15">15</option>
+    </select>
+    <button onclick="startGame()">Start Game</button>
+  </div>  <div id="board" style="display:none;"></div>
+  <div id="status"></div>
+  <div id="controls" style="display:none;"><button onclick="undoMove()">Undo Move</button></div>
+  <div id="history" style="display:none;"></div>
+  <div id="clock" style="display:none; font-size:18px; margin-top:10px;"></div><script>
+const board = document.getElementById("board");
+const statusDiv = document.getElementById("status");
+const historyDiv = document.getElementById("history");
+const clockDiv = document.getElementById("clock");
+const controlsDiv = document.getElementById("controls");
+
+const pieces = { r:"♜", n:"♞", b:"♝", q:"♛", k:"♚", p:"♟", R:"♖", N:"♘", B:"♗", Q:"♕", K:"♔", P:"♙" };
+let game, selected, turn, moveHistory, undoStack;
+let timerSeconds, timers, timerInterval;
+
+function startGame() {
+  document.getElementById("timerSelector").style.display = 'none';
+  board.style.display = 'grid';
+  historyDiv.style.display = 'block';
+  controlsDiv.style.display = 'block';
+  clockDiv.style.display = 'block';
+
+  game = [
+    ["r","n","b","q","k","b","n","r"],
+    ["p","p","p","p","p","p","p","p"],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["","","","","","","",""],
+    ["P","P","P","P","P","P","P","P"],
+    ["R","N","B","Q","K","B","N","R"]
+  ];
+  selected = null; turn = 'white'; moveHistory = []; undoStack = [];
+
+  let minutes = parseInt(document.getElementById("timeSelect").value);
+  if(minutes>0){
+    timerSeconds = {white: minutes*60, black: minutes*60};
+    timers = true;
+    startTimer();
+  } else timers = false;
+
+  drawBoard();
+}
+
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    if(timers){
+      timerSeconds[turn]--;
+      updateClock();
+      if(timerSeconds[turn]<=0){
+        clearInterval(timerInterval);
+        statusDiv.textContent = turn + ' ran out of time!';
+      }
+    }
+  },1000);
+}
+
+function updateClock(){
+  let w = `${Math.floor(timerSeconds.white/60)}:${String(timerSeconds.white%60).padStart(2,'0')}`;
+  let b = `${Math.floor(timerSeconds.black/60)}:${String(timerSeconds.black%60).padStart(2,'0')}`;
+  clockDiv.textContent = `White: ${w} | Black: ${b}`;
+}
+
+function drawBoard(){
+  board.innerHTML='';
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const sq=document.createElement('div');
+      sq.className=`square ${(r+c)%2===0?'white':'black'}`;
+      sq.textContent = pieces[game[r][c]]||'';
+      sq.onclick=()=>handleClick(r,c,sq);
+      board.appendChild(sq);
+    }
+  }
+  updateStatus();
+  updateHistory();
+  if(timers) updateClock();
+}
+
+function updateStatus(){
+  statusDiv.textContent = `${turn}'s turn`;
+}
+
+function updateHistory(){
+  historyDiv.innerHTML = moveHistory.join('<br>');
+}
+
+function handleClick(r,c,sq){
+  if(selected){
+    let [sR,sC]=selected;
+    let piece=game[sR][sC];
+    if(piece){
+      let backup = game[r][c];
+      game[r][c]=piece; game[sR][sC]='';
+      moveHistory.push(`${piece}@${sR},${sC} -> ${r},${c}${backup? ' x'+backup:''}`);
+      undoStack.push(JSON.stringify({game,turn,moveHistory}));
+      selected=null;
+      turn = (turn==='white')?'black':'white';
+      drawBoard();
+    }
+  } else if(game[r][c]!==''){ selected=[r,c]; sq.classList.add('selected'); }
+}
+
+function undoMove(){
+  if(undoStack.length>0){
+    let last=JSON.parse(undoStack.pop());
+    game = last.game; turn = last.turn; moveHistory = last.moveHistory;
+    drawBoard();
+  }
+}
+</script></body>
+</html>
